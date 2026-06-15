@@ -78,6 +78,31 @@ export const createAdminSchema = z.object({
   password: z.string().min(4, "Password must be at least 4 characters"),
 });
 
+export const updateAgentSchema = z.object({
+  username: z
+    .string()
+    .min(3, "Username must be at least 3 characters")
+    .regex(/^[a-zA-Z0-9_]+$/, "Username can only contain letters, numbers, and underscores"),
+  full_name: z.string().min(2, "Full name is required"),
+  email: z.string().email("Invalid email address"),
+  phone: z.string().min(7, "Phone number is required"),
+  department_id: z.string().uuid("Please select a department"),
+});
+
+export const updateAdminSchema = z.object({
+  username: z
+    .string()
+    .min(3, "Username must be at least 3 characters")
+    .regex(/^[a-zA-Z0-9_]+$/, "Username can only contain letters, numbers, and underscores"),
+  full_name: z.string().min(2, "Full name is required"),
+  email: z.string().email("Invalid email address"),
+  phone: z.string().min(7, "Phone number is required"),
+});
+
+export const setPasswordSchema = z.object({
+  password: z.string().min(4, "Password must be at least 4 characters"),
+});
+
 export const departmentSchema = z.object({
   name: z.string().min(2, "Department name is required"),
 });
@@ -145,3 +170,6 @@ export type CreateAdminInput = z.infer<typeof createAdminSchema>;
 export type DepartmentInput = z.infer<typeof departmentSchema>;
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
+export type UpdateAgentInput = z.infer<typeof updateAgentSchema>;
+export type UpdateAdminInput = z.infer<typeof updateAdminSchema>;
+export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
