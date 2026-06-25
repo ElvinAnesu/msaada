@@ -8,6 +8,11 @@ export async function GET(request: NextRequest) {
   if (auth instanceof Response) return auth;
 
   const { searchParams } = new URL(request.url);
+  const page = Math.max(Number(searchParams.get("page") || "1"), 1);
+  const pageSize = Math.min(
+    Math.max(Number(searchParams.get("page_size") || "10"), 1),
+    100
+  );
   const status = searchParams.get("status");
   const priority = searchParams.get("priority");
   const category = searchParams.get("category");
@@ -28,7 +33,8 @@ export async function GET(request: NextRequest) {
       customer:profiles!tickets_customer_id_fkey(id, full_name, email, phone, username),
       agent:profiles!tickets_agent_id_fkey(id, full_name, email, phone, username),
       department:departments(id, name)
-    `
+    `,
+      { count: "exact" }
     )
     .order("created_at", { ascending: false });
 
@@ -49,34 +55,46 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  if (status) query = query.eq("status", status);
+  if (status === "open") {
+    query = query.neq("status", "closed");
+  } else if (status === "closed") {
+    query = query.eq("status", "closed");
+  } else if (status) {
+    query = query.eq("status", status);
+  }
   if (priority) query = query.eq("priority", priority);
   if (category) query = query.eq("category", category);
   if (department_id) query = query.eq("department_id", department_id);
   if (agent_id) query = query.eq("agent_id", agent_id);
   if (customer_id) query = query.eq("customer_id", customer_id);
 
-  const { data, error } = await query;
+  if (search && user.role === "admin") {
+    const term = search.trim().replace(/,/g, " ");
+    const ticketNumber = term.match(/\d+/)?.[0];
+    const searchFilters = [
+      `subject.ilike.%${term}%`,
+      `description.ilike.%${term}%`,
+    ];
+
+    if (ticketNumber) {
+      searchFilters.unshift(`ticket_number.eq.${Number(ticketNumber)}`);
+    }
+
+    query = query.or(searchFilters.join(","));
+  }
+
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+  const { data, error, count } = await query.range(from, to);
 
   if (error) return apiError(error.message, 500);
 
-  let tickets = data || [];
-
-  if (search && user.role === "admin") {
-    const term = search.toLowerCase();
-    tickets = tickets.filter((t) => {
-      const ticketNum = `TKT-${t.ticket_number}`.toLowerCase();
-      const subject = t.subject.toLowerCase();
-      const customerName = t.customer?.full_name?.toLowerCase() || "";
-      return (
-        ticketNum.includes(term) ||
-        subject.includes(term) ||
-        customerName.includes(term)
-      );
-    });
-  }
-
-  return apiSuccess({ tickets });
+  return apiSuccess({
+    tickets: data || [],
+    page,
+    page_size: pageSize,
+    total: count || 0,
+  });
 }
 
 export async function POST(request: NextRequest) {

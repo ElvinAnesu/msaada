@@ -41,7 +41,7 @@ interface DashboardData {
 }
 
 const statCards = [
-  { key: "open_tickets" as const, label: "Open Tickets", href: "/dashboard/admin/tickets", color: "border-teal-200 bg-teal-50 text-teal-900" },
+  { key: "open_tickets" as const, label: "Open Tickets", href: "/dashboard/admin/tickets?status=open", color: "border-teal-200 bg-teal-50 text-teal-900" },
   { key: "closed_tickets" as const, label: "Closed Tickets", href: "/dashboard/admin/tickets", color: "border-slate-200 bg-slate-50 text-slate-900" },
   { key: "unassigned" as const, label: "Unassigned", href: "/dashboard/admin/tickets", color: "border-amber-200 bg-amber-50 text-amber-900" },
   { key: "total_tickets" as const, label: "Total Tickets", href: "/dashboard/admin/tickets", color: "border-indigo-200 bg-indigo-50 text-indigo-900" },
