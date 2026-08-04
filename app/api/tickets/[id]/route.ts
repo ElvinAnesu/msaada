@@ -2,6 +2,12 @@ import { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAuth, apiError, apiSuccess, zodFirstError } from "@/lib/api-helpers";
 import { updateCategorySchema } from "@/lib/validations/schemas";
+import {
+  notifyTicketAssigned,
+  notifyTicketClosed,
+  notifyTicketStatusUpdated,
+} from "@/lib/email/ticket-notifications";
+import { TicketStatus } from "@/lib/types";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -21,6 +27,55 @@ async function getTicket(id: string) {
     )
     .eq("id", id)
     .single();
+}
+
+async function getProfileContact(userId: string | null | undefined) {
+  if (!userId) return null;
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, full_name, email")
+    .eq("id", userId)
+    .maybeSingle();
+  return data;
+}
+
+async function sendStatusEmails(ticket: {
+  ticket_number: number;
+  subject: string;
+  status: TicketStatus;
+  customer_id: string;
+  agent_id: string | null;
+}) {
+  const [customer, agent] = await Promise.all([
+    getProfileContact(ticket.customer_id),
+    getProfileContact(ticket.agent_id),
+  ]);
+
+  const parties = {
+    ticketNumber: ticket.ticket_number,
+    subject: ticket.subject,
+    customerEmail: customer?.email,
+    agentEmail: agent?.email,
+    agentName: agent?.full_name,
+  };
+
+  if (ticket.status === "assigned") {
+    await notifyTicketAssigned(parties);
+    return;
+  }
+
+  if (ticket.status === "closed") {
+    await notifyTicketClosed(parties);
+    return;
+  }
+
+  if (ticket.status === "in_progress" || ticket.status === "escalated") {
+    await notifyTicketStatusUpdated({
+      ...parties,
+      status: ticket.status,
+    });
+  }
 }
 
 function canAccessTicket(
@@ -87,6 +142,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       .select()
       .single();
     if (updateError) return apiError(updateError.message);
+    if (updated) {
+      await sendStatusEmails(updated as typeof updated & { status: TicketStatus });
+    }
     return apiSuccess({ ticket: updated });
   }
 
@@ -136,6 +194,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       .select()
       .single();
     if (updateError) return apiError(updateError.message);
+    if (updated) {
+      await sendStatusEmails(updated as typeof updated & { status: TicketStatus });
+    }
     return apiSuccess({ ticket: updated });
   }
 
@@ -150,6 +211,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       .select()
       .single();
     if (updateError) return apiError(updateError.message);
+    if (updated) {
+      await sendStatusEmails(updated as typeof updated & { status: TicketStatus });
+    }
     return apiSuccess({ ticket: updated });
   }
 

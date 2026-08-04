@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { apiError, apiSuccess } from "@/lib/api-helpers";
 import { insertTicket, uploadTicketAttachments } from "@/lib/tickets/create-ticket";
+import { notifyTicketCreated } from "@/lib/email/ticket-notifications";
 
 async function findCustomerByEmail(email: string) {
   const supabase = createAdminClient();
@@ -63,6 +64,12 @@ export async function POST(request: NextRequest) {
 
     const files = formData.getAll("files") as File[];
     await uploadTicketAttachments(ticket.id, files, customer.id);
+
+    await notifyTicketCreated({
+      ticketNumber: ticket.ticket_number,
+      subject: ticket.subject,
+      customerEmail: customer.email,
+    });
 
     return apiSuccess({ ticket }, 201);
   } catch {
